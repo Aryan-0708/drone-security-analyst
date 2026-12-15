@@ -60,6 +60,13 @@ def _run_tool(r, name, a):
         return tools.frames_between(r, s, e)
     return {"error": "unknown tool or missing arguments"}
 
+def _clean(result):
+    """Make tool output friendlier: 'main_gate' -> 'main gate'."""
+    if isinstance(result, list):
+        return [{k: (v.replace("_", " ") if k == "zone" and isinstance(v, str) else v)
+                 for k, v in row.items()} for row in result]
+    return result
+
 
 def ask(r, question, history=None):
     """Returns (answer, mode). Falls back to the rule-based router on any problem."""
@@ -86,7 +93,7 @@ def ask(r, question, history=None):
                  "function": {"name": tc.function.name, "arguments": tc.function.arguments}}
                 for tc in msg.tool_calls]})
             for tc in msg.tool_calls:
-                result = _run_tool(r, tc.function.name, json.loads(tc.function.arguments or "{}"))
+                result = _clean(_run_tool(r, tc.function.name, json.loads(tc.function.arguments or "{}")))
                 messages.append({"role": "tool", "tool_call_id": tc.id,
                                  "content": json.dumps(result)[:6000]})
         return agent.answer(r, question), "rule-based (tool loop limit)"
